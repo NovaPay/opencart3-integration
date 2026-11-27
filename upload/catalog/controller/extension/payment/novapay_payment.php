@@ -47,7 +47,7 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
         );
 
         $queryArgs = [
-            'language' => $this->config->get('config_language'),
+//            'language' => $this->config->get('config_language'),
 //            'orderId' => $orderId,
         ];
 
@@ -85,8 +85,10 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
         }
 
         if(!$validPhoneNumber) {
-            $this->session->data['error'] = 'NovaPay: not valid phone number. Phone number format is +380XXXXXXXXX';
-            header("Location: " . $_SERVER["HTTP_REFERER"] . '&error=phone');
+            $json['error'] = 'NovaPay: not valid phone number. Phone number format is +380XXXXXXXXX';
+            $this->response->addHeader('Content-Type: application/json');
+		    $this->response->setOutput(json_encode($json));
+            return;
         }
         $ukrNumberStr = "+" . $ukrNumberStr;
 
@@ -133,24 +135,59 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
                 $error
             );
 
-            $this->session->data['error'] = $note;
-            header("Location: " . $_SERVER["HTTP_REFERER"] /*. '&error=api-error'*/);
+            $json['error'] = $note;
+            $this->response->addHeader('Content-Type: application/json');
+		    $this->response->setOutput(json_encode($json));
             return;
         }
 
         $this->load->model('account/order');
         $products = $this->model_account_order->getOrderProducts($orderId);
-
+        
         $items = [];
         foreach ($products as $item) {
+
+            if ($item['price'] <= 0) {
+                continue;
+            }
+
+            $base_product_price = $item['price'];
+            $converted_product_price = $this->currency->convert(
+                $base_product_price, 
+                $this->config->get('config_currency'), 
+                $this->session->data['currency']
+            );
+            $final_product_price = round($converted_product_price, 2);
+
+            $base_product_total = $item['total'];
+            $converted_product_total = $this->currency->convert(
+                $base_product_total, 
+                $this->config->get('config_currency'), 
+                $this->session->data['currency']
+            );
+            $final_product_total = round($converted_product_total, 2);
+
             $items[] = new Novapay\Payment\SDK\Schema\Product(
-                $item['name'], $item['price'], $item['total'] / $item['price']);
+                $item['name'], 
+                $final_product_price, 
+                $final_product_total / $final_product_price
+            );
         }
 
-        if (isset($order['shipping_method']) && $order['shipping_method'] !== "" && isset($order['shipping_method']['cost']) && $order['shipping_method']['cost'] > 0.1 ) {
+        if (isset($order['shipping_method']) && $order['shipping_method'] !== "" 
+        && isset($order['shipping_method']['cost']) && $order['shipping_method']['cost'] > 0 ) 
+        {
+            $base_shipping_method_cost = $order['shipping_method']['cost'];
+            $converted_shipping_method_cost = $this->currency->convert(
+                $base_shipping_method_cost, 
+                $this->config->get('config_currency'), 
+                $this->session->data['currency']
+            );
+            $final_shipping_method_cost = round($converted_shipping_method_cost, 2);
+
             $items[] = new \Novapay\Payment\SDK\Schema\Product(
                 isset($order['shipping_method']['name']) ? $order['shipping_method']['name'] : 'Delivery',
-                isset($order['shipping_method']['cost']) ? $order['shipping_method']['cost'] :  0.0, 1);
+                isset($order['shipping_method']['cost']) ? $final_shipping_method_cost :  0.1, 1);
         }
 
         $isHold = 1 === (int)$this->config->get('payment_novapay_payment_is_hold');
@@ -160,12 +197,20 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
             . "', session_id = '" . $session->id
             . "', is_hold = '" . $isHold . "'");
 
+        $base_order_total = $order['total'];
+        $converted_order_total = $this->currency->convert(
+            $base_order_total, 
+            $this->config->get('config_currency'), 
+            $this->session->data['currency']
+        );
+        $final_order_total = round($converted_order_total, 2);
+
         $payment = new Novapay\Payment\SDK\Model\Payment();
         $ok = $payment->create(
             Novapay\Payment\SDK\Model\Model::getMerchantId(),
             $session->id,
             $items,
-            round($order['total'], 2),
+            $final_order_total,
             $isHold,
             $orderId,
             null
@@ -189,11 +234,15 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
 
             $this->cart->clear();
 
-            return $this->response->redirect($payment->url);
+            $json['redirect'] = $payment->url;
+            $this->response->addHeader('Content-Type: application/json');
+		    $this->response->setOutput(json_encode($json));
+            return;
         } else {
-            $this->session->data['error'] = $payment->getResponse()->message
+            $json['error'] = $payment->getResponse()->message
                 ?: $this->language->get['cancel_payment'];
-            header("Location: " . $_SERVER["HTTP_REFERER"]);
+            $this->response->addHeader('Content-Type: application/json');
+		    $this->response->setOutput(json_encode($json));
             return;
         }
     }
@@ -224,7 +273,7 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
 
         $this->load->model('checkout/order');
 
-        if (!$postback->verify(OPENSSL_ALGO_SHA1)) {
+        if (!$postback->verify()) {
             $this->customLog('Sign verification failed.');
             $this->response->redirect($this->url->link('error/not_found'), 404);
         }
@@ -283,6 +332,8 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
 
     public function success()
     {
+        $this->load->language('extension/payment/novapay_payment');
+        $data['success_page_text'] = $this->language->get('success_page_text');
         $data['column_left'] = $this->load->controller('common/column_left');
         $data['column_right'] = $this->load->controller('common/column_right');
         $data['content_top'] = $this->load->controller('common/content_top');
@@ -294,6 +345,8 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
 
     public function fail()
     {
+        $this->load->language('extension/payment/novapay_payment');
+        $data['fail_page_text'] = $this->language->get('fail_page_text');
         $orderId = /*$this->request->get['orderId'] ??*/ $this->session->data['order_id'];
         if ($orderId) {
             $this->load->model('checkout/order');

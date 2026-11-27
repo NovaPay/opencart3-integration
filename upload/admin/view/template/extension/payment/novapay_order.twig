@@ -31,6 +31,7 @@
         if($(this).attr('name') === 'novapay-confirm-hold') {
             var amount_price = parseFloat($('[name="confirm-hold-amount"]').val().replace(',', '.'));
             if((amount_price === '' || !(amount_price > 0)) || amount_price > parseFloat($('[name="total"]').val()).toFixed(2)) {
+                alert('Сума підтвердження утримання не може бути більша за сумму замовлення');
                 $('[name="amount"]').css('border', '1px solid red');
                 return;
             } else $('[name="amount"]').val(amount_price);

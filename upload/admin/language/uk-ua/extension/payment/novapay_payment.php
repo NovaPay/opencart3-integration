@@ -47,3 +47,7 @@ $_['entry_success_redirect_timeout'] = 'Success redirect timeout';
 
 $_['error_public_key'] = 'Invalid key, ключ має починатися з -----BEGIN PUBLIC KEY----- та закінчуватися -----END PUBLIC KEY-----';
 $_['error_private_key'] = 'Invalid key, ключ має починатися з -----BEGIN PRIVTE KEY----- та закінчуватися -----END PRIVATE KEY-----';
+
+$_['payment_novapay_payment_success_url_error_length'] = 'Success URL must be less than 255 characters!';
+$_['payment_novapay_payment_fail_url_error_length'] = 'Failed URL must be less than 255 characters!';
+$_['entry_postback_url'] = 'Postback URL';

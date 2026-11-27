@@ -2,27 +2,36 @@
   <h3>{{ heading_title }}</h3>
   <div class="content">
     <p>{{ text_content }}</p>
-    <form action="{{ action }}" method="post">
-      <input type="hidden" name="token" value="{{ token }}" />
-      <input type="hidden" name="order_id" value="{{ order_id }}" />
       <div class="buttons">
         <div class="pull-right">
-          <input type="submit" value="{{ button_confirm }}" id="button-confirm" class="btn btn-primary" />
+          <button type="button" id="button-confirm" class="btn btn-primary">{{ button_confirm }}</button>
         </div>
       </div>
-    </form>
   </div>
 </div>
 
-
-
-
-{#<script type="text/javascript"><!--#}
-{#  if(!$('#collapse-payment-method').hasClass('fixed') && $('[value="novapay.novapay"]:checked').length == 0) {#}
-{#    jQuery('[href="#collapse-payment-method"]').click();#}
-{#    setTimeout(function() {#}
-{#      jQuery('#button-payment-method').click();#}
-{#    }, 1000);#}
-{#    $('#collapse-payment-method').addClass('fixed');#}
-{#  }#}
-{#  //--></script>#}
+<script type="text/javascript">
+$('#button-confirm').on('click', function() {
+    $.ajax({
+        url: '{{ action }}',
+        type: 'post',
+        dataType: 'json',
+        beforeSend: function() {
+            $('#button-confirm').button('loading');
+        },
+        complete: function() {
+            $('#button-confirm').button('reset');
+        },
+        success: function(json) {
+            if (json['error']) {
+                alert(json['error']);
+            } else if (json['redirect']) {
+                location = json['redirect'];
+            }
+        },
+        error: function(xhr, ajaxOptions, thrownError) {
+            alert(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
+        }
+    });
+});
+</script>

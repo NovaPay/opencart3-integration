@@ -117,7 +117,7 @@ class Model implements ConfigurationInterface
             ];
         }
 
-        $this->setHeader('x-sign', $signature);
+        $this->setHeader('X-Sign', $signature);
         $this->setHeader('Content-Length', strlen($payload));
 
         $ch = curl_init($url);
@@ -185,7 +185,7 @@ class Model implements ConfigurationInterface
             $headers = $this->getHeaders(true);
         }
 
-        $headers[] = 'x-sign: ' . $signature;
+        $headers[] = 'X-Sign: ' . $signature;
         $headers[] = 'Content-Length: ' . strlen($payload);
 
         if (empty($headers)) {

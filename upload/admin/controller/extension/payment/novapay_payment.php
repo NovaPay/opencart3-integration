@@ -31,6 +31,7 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
         $data['entry_success_url_help'] = $this->language->get('entry_success_url_help');
         $data['entry_fail_url'] = $this->language->get('entry_fail_url');
         $data['entry_fail_url_help'] = $this->language->get('entry_fail_url_help');
+        $data['entry_postback_url'] = $this->language->get('entry_postback_url');
 
         $data['text_test_mode'] = $this->language->get('text_test_mode');
         $data['entry_is_test_mode'] = $this->language->get('is_test_mode');
@@ -93,6 +94,18 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
             $data['error_is_hold'] = '';
         }
 
+        if (isset($this->error['payment_novapay_payment_success_url'])) {
+            $data['error_success_url'] = $this->error['payment_novapay_payment_success_url'];
+        } else {
+            $data['error_success_url'] = '';
+        }
+
+        if (isset($this->error['payment_novapay_payment_fail_url'])) {
+            $data['error_fail_url'] = $this->error['payment_novapay_payment_fail_url'];
+        } else {
+            $data['error_fail_url'] = '';
+        }
+
         $data['breadcrumbs'] = array();
         $data['breadcrumbs'][] = array(
             'text' => $this->language->get('text_home'),
@@ -142,11 +155,11 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
             $data['payment_novapay_payment_private_key'] = $this->config->get('payment_novapay_payment_private_key');
         }
 
-        $catalog_url = new Url(HTTP_SERVER);
+        $catalog_url = new Url(HTTP_CATALOG);
 
         $data['help_success_url'] = $this->language->get('help_success_url') . $catalog_url->link('extension/payment/novapay_payment/success', [], true);
-        $data['help_fail_url'] = $this->language->get('help_fail_url') . $catalog_url->link('extension/payment/novapay_payment/failed', [], true);
-        $data['help_postback_url'] = $catalog_url->link('extension/novapay/payment/novapay.postBack', '', true);
+        $data['help_fail_url'] = $this->language->get('help_fail_url') . $catalog_url->link('extension/payment/novapay_payment/fail', [], true);
+        $data['help_postback_url'] = $catalog_url->link('extension/payment/novapay_payment/postBack', '', true);
         $data['help_success_redirect_timeout'] = '';
 
         if (isset($this->request->post['payment_novapay_payment_success_url'])) {
@@ -179,8 +192,10 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
             $data['payment_novapay_payment_is_log'] = $this->config->get('payment_novapay_payment_is_log');
         }
 
-        if (isset($this->request->post['success_redirect_timeout'])) {
-            $data['success_redirect_timeout'] = (int)$this->request->post['success_redirect_timeout'];
+        if (isset($this->request->post['payment_novapay_payment_success_redirect_timeout'])) {
+            $data['payment_novapay_payment_success_redirect_timeout'] = $this->request->post['payment_novapay_payment_success_redirect_timeout'];
+        } else {
+            $data['payment_novapay_payment_success_redirect_timeout'] = $this->config->get('payment_novapay_payment_success_redirect_timeout');
         }
 
         $this->load->model('localisation/order_status');
@@ -265,6 +280,20 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
             $this->error['private_key'] = $this->language->get('error_private_key');
         }
 
+        $url1 = html_entity_decode($this->request->post['payment_novapay_payment_success_url'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (mb_strlen($url1) > 255) {
+            $this->error['payment_novapay_payment_success_url'] = $this->language->get('payment_novapay_payment_success_url_error_length');
+        } else {
+            $this->request->post['payment_novapay_payment_success_url'] = $url1;
+        }
+
+        $url2 = html_entity_decode($this->request->post['payment_novapay_payment_fail_url'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (mb_strlen($url2) > 255) {
+            $this->error['payment_novapay_payment_fail_url'] = $this->language->get('payment_novapay_payment_fail_url_error_length');
+        } else {
+            $this->request->post['payment_novapay_payment_fail_url'] = $url2;
+        }
+
         if ($this->request->post['payment_novapay_payment_public_key'] || $this->request->post['payment_novapay_payment_private_key']) {
             try {
                 $rsa = new \Novapay\Payment\SDK\Security\RSA(
@@ -311,7 +340,14 @@ class ControllerExtensionPaymentNovapayPayment extends Controller {
         $data['novapay_status'] = 0;
         $data['novapay_id'] = $orderNov->row['session_id'] ?? null;
 
-        $data['total'] = round($order->row['total'], 2);
+
+        $data['total'] = $order->row['total'];
+        $data['total'] = $this->currency->convert(
+            $data['total'], 
+            $this->config->get('config_currency'), 
+            $this->session->data['currency']
+        );
+        $data['total'] = round($data['total'], 2);
 
         $data['action_url'] = $this->url->link(
             'extension/payment/novapay_payment/updateOrder',

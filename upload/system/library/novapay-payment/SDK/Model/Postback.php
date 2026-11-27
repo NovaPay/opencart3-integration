@@ -67,7 +67,7 @@ class Postback extends Model
         foreach ($head->headers as $header) {
             $this->setHeader($header->getKey(), $header->getValue());
         }
-        $this->sign    = @base64_decode($head->get('X-Sign', true));
+        $this->sign    = @base64_decode($head->get('X-Sign-V2', true));
         $this->body    = $body;
 
         $data = json_decode($body, true);
@@ -134,7 +134,7 @@ class Postback extends Model
      * 
      * @return bool TRUE if signature verified, otherwise FALSE.
      */
-    public function verify($algorithm)
+    public function verify()
     {
         $key = new RSA(
             $this->body,
@@ -143,8 +143,7 @@ class Postback extends Model
             null,
             null,
             null,
-            $algorithm
-
+            null
         );
         return $key->verify($this->sign);
     }

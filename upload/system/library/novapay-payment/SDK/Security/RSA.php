@@ -66,7 +66,7 @@ class RSA
      * @param mixed $type The key type, default is OPENSSL_KEYTYPE_RSA.
      * @param int $bits The private key bits, default is 2048.
      * @param mixed $algorithm The coding algorithm,
-     *                                 default is OPENSSL_ALGO_SHA256.
+     * default is OPENSSL_ALGO_SHA256.
      */
     public function __construct(
         $data = null,
@@ -97,9 +97,6 @@ class RSA
         }
         if (null !== $bits) {
             $this->_bits = $bits;
-        }
-        if (null !== $algorithm) {
-            $this->_algorithm = $algorithm;
         }
     }
 

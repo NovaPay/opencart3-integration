@@ -52,3 +52,7 @@ $_['error_private_key'] = 'Invalid key, key should begin from -----BEGIN PRIVTE 
 
 $_['help_success_url'] = 'Default: ';
 $_['help_fail_url'] = 'Default: ';
+
+$_['payment_novapay_payment_success_url_error_length'] = 'Success URL must be less than 255 characters!';
+$_['payment_novapay_payment_fail_url_error_length'] = 'Failed URL must be less than 255 characters!';
+$_['entry_postback_url'] = 'Postback URL';
